@@ -126,9 +126,16 @@ class Backend:
         self._client = None
 
     def _openai_env(self):
-        """Resolve role-specific OpenAI-compatible credentials (falls back to OPENAI_*)."""
+        """Resolve role-specific OpenAI-compatible credentials (falls back to OPENAI_*).
+
+        The shared key belongs to the shared endpoint: a role with its own BASE_URL
+        needs its own key, so OPENAI_API_KEY is never sent to another provider.
+        """
         prefix = "EVAL_%s_" % self.role.upper() if self.role in ("generator", "judge") else None
-        key = (os.environ.get(prefix + "API_KEY") if prefix else None) or os.environ.get("OPENAI_API_KEY")
+        key = os.environ.get(prefix + "API_KEY") if prefix else None
+        if not key and prefix and os.environ.get(prefix + "BASE_URL"):
+            raise ConfigError("%sBASE_URL is set but %sAPI_KEY is not" % (prefix, prefix))
+        key = key or os.environ.get("OPENAI_API_KEY")
         base = (
             (os.environ.get(prefix + "BASE_URL") if prefix else None)
             or os.environ.get("OPENAI_BASE_URL")

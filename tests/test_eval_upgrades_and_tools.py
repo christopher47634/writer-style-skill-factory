@@ -3,6 +3,8 @@ import os
 import shutil
 import sys
 
+import pytest
+
 import evaluate as ev
 import new_skill
 import rubrics
@@ -72,6 +74,18 @@ def test_openai_backend_role_specific_env_overrides(monkeypatch):
     assert gen._openai_env() == ("gen-k", "https://gen.example/v1")
     assert judge._openai_env() == ("judge-k", "https://judge.example/v1")
     assert generic._openai_env() == ("shared-k", "https://shared.example/v1")
+
+
+def test_shared_openai_key_is_not_sent_to_a_role_specific_endpoint(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "shared-k")
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("EVAL_JUDGE_API_KEY", raising=False)
+    monkeypatch.setenv("EVAL_JUDGE_BASE_URL", "https://judge.example/v1")
+    with pytest.raises(ev.ConfigError):
+        ev.Backend("openai:gpt-4o", role="judge").check_ready()
+
+    monkeypatch.delenv("EVAL_JUDGE_BASE_URL")
+    assert ev.Backend("openai:gpt-4o", role="judge")._openai_env() == ("shared-k", "https://api.openai.com/v1")
 
 
 def test_baseline_comparison_prose_warnings_and_dry_run_sum(tmp_path, capsys):

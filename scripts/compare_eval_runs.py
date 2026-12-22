@@ -19,7 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _common import setup_stdout  # noqa: E402
 
 
-VERDICT_RANK = {"PASS": 2, "NEEDS_REVIEW": 1, "FAIL": 0}
+# The verdicts evaluate.py writes to report.json; "error" means no run could be judged.
+VERDICT_RANK = {"pass": 2, "fail": 1, "error": 0}
 
 
 def _resolve_report_path(path):
@@ -127,6 +128,7 @@ def compare_reports(baseline, candidate, variant="with_skill", tolerance=0.05):
         "improved": len(improvements),
         "unchanged": len(unchanged),
         "regressions": len(regressions),
+        "removed": sum(1 for r in rows if r["status"] == "REMOVED"),
         "avg_delta_overall": avg_delta,
         "rows": rows,
     }
@@ -138,8 +140,8 @@ def render_markdown(diff):
         "## Eval Regression Comparison",
         "",
         "- Variant: `%s` (tolerance: `±%.2f`)" % (diff["variant"], diff["tolerance"]),
-        "- Summary: **%d improved / %d unchanged / %d regressions** (avg Δoverall = `%s`)"
-        % (diff["improved"], diff["unchanged"], diff["regressions"], avg),
+        "- Summary: **%d improved / %d unchanged / %d regressions / %d removed** (avg Δoverall = `%s`)"
+        % (diff["improved"], diff["unchanged"], diff["regressions"], diff["removed"], avg),
         "",
         "| Skill | Case | Verdict | Baseline | Candidate | ΔOverall | ΔChecks | ΔProseWarns | Status |",
         "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |",
@@ -177,7 +179,7 @@ def main(argv=None):
     ap.add_argument(
         "--fail-on-regression",
         action="store_true",
-        help="Exit with code 1 if any regression is detected",
+        help="Exit with code 1 on any regression, or if a baseline case is missing from the candidate",
     )
     args = ap.parse_args(argv)
 
@@ -192,7 +194,8 @@ def main(argv=None):
     else:
         print(render_markdown(diff))
 
-    if args.fail_on_regression and diff["regressions"] > 0:
+    # A run that stopped early (budget, abort) drops cases; the gate must not pass on what it never saw.
+    if args.fail_on_regression and (diff["regressions"] > 0 or diff["removed"] > 0):
         return 1
     return 0
 

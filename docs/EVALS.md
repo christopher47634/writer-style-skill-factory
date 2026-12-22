@@ -69,7 +69,7 @@ python scripts/check_prose.py evals-workspace/latest                   # lint th
   from different providers (e.g. DeepSeek generator + GPT/Qwen judge), set
   `EVAL_GENERATOR_API_KEY` / `EVAL_GENERATOR_BASE_URL` and
   `EVAL_JUDGE_API_KEY` / `EVAL_JUDGE_BASE_URL` (falls back to `OPENAI_API_KEY` /
-  `OPENAI_BASE_URL`). Transient 429/5xx errors retry with exponential backoff,
+  `OPENAI_BASE_URL`; a role-specific `BASE_URL` requires that role's own `API_KEY`). Transient 429/5xx errors retry with exponential backoff,
   and partial results are still flushed on abort.
 - The judge should be a different model family from the generator. It sees only
   the task, the draft and the rubric, not SKILL.md, and must answer in the
